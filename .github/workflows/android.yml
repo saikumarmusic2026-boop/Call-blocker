@@ -1,5 +1,4 @@
-
-name: Build CallBlocker Release APK
+name: Build CallBlocker Signed Release APK
 
 on:
   push:
@@ -14,36 +13,30 @@ permissions:
 
 jobs:
   build:
-    name: Build Signed Release APK
+    name: Extract project and build signed Release APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Android project ZIP
+      - name: Find and extract project ZIP
         id: project
         shell: bash
         run: |
           set -euo pipefail
-
-          ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
-
+          ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit || true)"
           if [ -z "$ZIP_FILE" ]; then
-            echo "::error::Project ZIP not found in repository root."
+            echo "::error::No project ZIP found in repository root. Upload the CallBlocker project ZIP."
             exit 1
           fi
-
-          mkdir -p "$RUNNER_TEMP/project"
-          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/project"
-
-          SETTINGS_FILE="$(find "$RUNNER_TEMP/project" -type f -name 'settings.gradle.kts' -print -quit)"
-
+          mkdir -p "$RUNNER_TEMP/callblocker-project"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/callblocker-project"
+          SETTINGS_FILE="$(find "$RUNNER_TEMP/callblocker-project" -type f -name 'settings.gradle.kts' -print -quit)"
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "::error::settings.gradle.kts not found."
+            echo "::error::settings.gradle.kts not found inside project ZIP."
             exit 1
           fi
-
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
@@ -69,14 +62,24 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
-
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_BASE64 secret is missing."
+            echo "::error::Add KEYSTORE_BASE64 in Settings > Secrets and variables > Actions."
             exit 1
           fi
-
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/callblocker-release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/callblocker-release.jks" >> "$GITHUB_ENV"
+
+      - name: Validate signing secrets
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_PASSWORD" || { echo "::error::Missing KEYSTORE_PASSWORD secret."; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "::error::Missing KEY_ALIAS secret."; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "::error::Missing KEY_PASSWORD secret."; exit 1; }
 
       - name: Build signed Release APK
         working-directory: ${{ steps.project.outputs.project_dir }}
@@ -85,10 +88,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          gradle --no-daemon --stacktrace assembleRelease
+        run: gradle --no-daemon --stacktrace assembleRelease
 
-      - name: Upload Release APK
+      - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
           name: CallBlocker-release-apk
