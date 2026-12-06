@@ -1,10 +1,10 @@
-name: Build CallBlocker Signed Release APK
+name: Build F*CK UP CALL BLOCKER Release APK
 
 on:
   push:
     branches: [main, master]
     paths:
-      - '**.zip'
+      - 'FUCK-UP-CALL-BLOCKER-Saved-Contacts-Optional.zip'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -13,21 +13,21 @@ permissions:
 
 jobs:
   build:
-    name: Extract project and build signed Release APK
+    name: Build signed Release APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract project ZIP
+      - name: Extract the exact project ZIP
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit || true)"
-          if [ -z "$ZIP_FILE" ]; then
-            echo "::error::No project ZIP found in repository root. Upload the CallBlocker project ZIP."
+          ZIP_FILE="FUCK-UP-CALL-BLOCKER-Saved-Contacts-Optional.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "::error::Missing $ZIP_FILE in repository root. Upload the supplied project ZIP there."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/callblocker-project"
@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Add KEYSTORE_BASE64 in Settings > Secrets and variables > Actions."
+            echo "::error::Missing KEYSTORE_BASE64 repository secret."
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/callblocker-release.jks"
@@ -93,7 +93,7 @@ jobs:
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: CallBlocker-release-apk
+          name: FUCK-UP-CALL-BLOCKER-release-apk
           path: ${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
